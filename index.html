@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maket 3D FELFEST UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maket arsitek yang tenang dan teliti
+   IDEA: meja maket studio, model di atas alas, label tipis seperti kertas tempel
+   PICTURE: model 3D interaktif memenuhi layar
+   COLOUR and TYPE: hijau tapak, biru danau, panel putih kertas; Inter Tight + Inter
+   LAYOUT: kanvas penuh, panel info mengambang kiri atas, legenda bawah */
+:root{color-scheme:light dark;--bg:light-dark(#e9ece4,#141a17);--ink:light-dark(#1d2420,#e8ece6);--panel:light-dark(rgba(255,255,255,.92),rgba(24,31,28,.92));--line:light-dark(#d5d9cf,#2c3631);--acc:#2f6f8f;--warn:light-dark(#8a4b12,#f0b37a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:fixed;left:16px;top:16px;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;backdrop-filter:blur(6px);box-shadow:0 8px 30px rgba(0,0,0,.12)}
+h1{font:700 26px/1.08 "Inter Tight",sans-serif;margin:0 0 4px;text-wrap:balance}
+.sub{margin:0 0 10px;font-size:14px;opacity:.8}
+.note{font-size:13px;color:var(--warn);border-left:3px solid currentColor;padding:4px 0 4px 10px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:500;min-height:32px;display:flex;align-items:center}
+.layers label{display:flex;align-items:center;gap:8px;font-size:14px;padding:3px 0;cursor:pointer}
+.layers input{width:18px;height:18px}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.2)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;margin:6px 0}
+dt{opacity:.7}dd{margin:0}
+.lbl{position:fixed;left:0;top:0;pointer-events:none;font:500 12px Inter,sans-serif;background:var(--panel);border:1px solid var(--line);padding:2px 7px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%);color:var(--ink)}
+.lbl.hide{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:500 16px Inter,sans-serif}
+.compass{position:fixed;right:16px;bottom:16px;width:56px;height:56px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center}
+.compass svg{width:40px;height:40px}
+@media(max-width:600px){.panel{top:auto;bottom:12px;left:12px;max-height:46vh}h1{font-size:21px}.compass{top:12px;bottom:auto;right:12px}}
+</style>
+<div id="stage"></div>
+<div id="load">Memuat maket… <span id="pct"></span></div>
+<div id="labels"></div>
+<aside class="panel">
+  <h1>Maket 3D FELFEST UI</h1>
+  <p class="sub">Felicity Festival / Faculty Club UI, Kampus UI Depok, di tepi Danau Salam</p>
+  <p class="note">Ini maket perkiraan skematik. Denah resmi tidak dipublikasikan, jadi posisi dan ukuran disusun dari deskripsi publik. Satu-satunya ukuran yang bersumber jelas adalah kolam renang 50 × 25 m.</p>
+  <div class="row">
+    <button id="bLabel" aria-pressed="true">Label</button>
+    <button id="bTop">Tampak atas</button>
+    <button id="bPersp">Perspektif</button>
+    <button id="bSpin" aria-pressed="false">Putar</button>
+  </div>
+  <details open>
+    <summary>Lapisan</summary>
+    <div class="layers" id="layers"></div>
+  </details>
+  <details>
+    <summary>Spesifikasi cetak</summary>
+    <dl>
+      <dt>Skala</dt><dd>1:2000 (1 mm = 2 m)</dd>
+      <dt>Alas</dt><dd>200 × 150 mm (tapak 400 × 300 m)</dd>
+      <dt>Tinggi maks.</dt><dd>± 11 mm (tiang jaring driving range)</dd>
+      <dt>Format</dt><dd>OBJ + MTL, satuan mm, sumbu Z ke atas</dd>
+      <dt>Mesh</dt><dd>19 objek, semua watertight</dd>
+    </dl>
+  </details>
+  <details>
+    <summary>Cara pakai</summary>
+    <p style="font-size:13px;margin:4px 0">Seret untuk memutar, scroll atau cubit untuk zoom, klik kanan atau dua jari untuk menggeser.</p>
+  </details>
+  <p style="font-size:12px;opacity:.7;margin:10px 0 0">Diadaptasi dari <a style="color:inherit" href="https://claude.ai/artifact/N2zedJyfMj5oAmyUamLog5">“Maket 3D FELFEST UI”</a> karya pembuat aslinya.</p>
+</aside>
+<div class="compass" aria-label="Arah utara"><svg viewBox="0 0 40 40" id="needle"><polygon points="20,4 25,22 20,19 15,22" fill="#c0392b"/><polygon points="20,36 25,22 20,25 15,22" fill="currentColor" opacity=".45"/><text x="20" y="13" font-size="0" fill="#fff">U</text></svg></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const setBg=()=>scene.background=new THREE.Color(dark()?0x141a17:0xe9ece4);setBg();
+const cam=new THREE.PerspectiveCamera(40,1,1,4000);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.49;
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b7a5a,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-180,-140,260);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-260,right:260,top:220,bottom:-220,near:10,far:900});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0005;
+scene.add(sun);
+// Z-up data -> group dirotasi agar Y ke atas
+const world=new THREE.Group();world.rotation.x=-Math.PI/2;scene.add(world);
+
+const NAMES={Tapak_dan_Danau_Salam:'Tapak & Danau Salam',Amphitheater:'Amphitheater',Plaza_IFC_Lantai1:'Plaza IFC lantai 1 + ramp',Plaza_IFC_Lantai2_Kaca:'Plaza IFC lantai 2 (kaca)',Plaza_IFC_Atap:'Plaza IFC atap',Koridor_Parkir_ke_IFC:'Koridor parkir ke IFC',Meeting_Point:'Meeting Point',Kafe:'Kafe',Mushola:'Mushola',Parkir_Kerb:'Parkir',Gerbang_Masuk:'Gerbang masuk',Kolam_Renang_Coping:'Kolam renang',Gedung_Loker_Tiket_Kolam:'Loker & tiket kolam',Bike_Park_Gundukan:'Bike Park',Driving_Range_Gedung_CoWorking:'Driving range + co-working',Driving_Range_Tiang_Jaring:'Tiang jaring driving range',Lapangan_Panahan_Target:'Panahan',Arena_Battlefield:'Battlefield shooting',Pepohonan:'Pepohonan'};
+const objs={};const labelEls=[];
+
+async function load(){
+  const r=await fetch('data.json');const total=+r.headers.get('content-length')||0;const rd=r.body.getReader();let got=0,chunks=[];
+  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;document.getElementById('pct').textContent=total?Math.round(got/total*100)+'%':(got/1e6).toFixed(1)+' MB'}
+  const buf=new Uint8Array(got);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+const d=await load();
+const pal=d.palOrder.map(n=>new THREE.Color(d.palette[n]));
+const layers=document.getElementById('layers');
+for(const o of d.objects){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));
+  g.setIndex(o.i);
+  let mat;
+  if(o.vc){const col=new Float32Array(o.vc.length*3);o.vc.forEach((k,i)=>{const c=pal[k];col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b});
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();mat=new THREE.MeshLambertMaterial({vertexColors:true});}
+  else{const ng=g.toNonIndexed();ng.computeVertexNormals();g.dispose();
+    mat=new THREE.MeshStandardMaterial({color:o.c,roughness:.85,transparent:o.o<1,opacity:o.o});
+    const m=new THREE.Mesh(ng,mat);m.castShadow=true;m.receiveShadow=true;world.add(m);objs[o.n]=m;addLayer(o);continue;}
+  const m=new THREE.Mesh(g,mat);m.receiveShadow=true;world.add(m);objs[o.n]=m;addLayer(o);
+}
+function addLayer(o){
+  const l=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;
+  cb.addEventListener('change',()=>{objs[o.n].visible=cb.checked;if(o.n==='Tapak_dan_Danau_Salam')water.forEach(w=>w.visible=cb.checked)});
+  const sw=document.createElement('span');sw.className='sw';sw.style.background=o.vc?d.palette.grass:o.c;
+  const t=document.createElement('span');t.textContent=NAMES[o.n]||o.n;l.append(cb,sw,t);layers.append(l);
+}
+// permukaan air (hanya viewer)
+const water=[];
+const wm=new THREE.MeshStandardMaterial({color:0x4a86ad,transparent:true,opacity:.55,roughness:.15,metalness:.1});
+const lake=new THREE.Mesh(new THREE.PlaneGeometry(400,300),wm);lake.position.set(0,0,3.2);
+// potong bidang danau agar hanya di area danau: gunakan clipping lewat shader sederhana -> pakai bentuk dari garis tepi
+const shore=y=>-74+8*Math.sin(y/35)-0.002*(y-17.5)**2;
+{const s=new THREE.Shape();s.moveTo(-200,-150);for(let y=-150;y<=150;y+=3)s.lineTo(Math.max(-200,shore(y)-2.4),y);s.lineTo(-200,150);s.lineTo(-200,-150);
+ lake.geometry.dispose();lake.geometry=new THREE.ShapeGeometry(s);}
+world.add(lake);water.push(lake);
+const pool=new THREE.Mesh(new THREE.PlaneGeometry(50,25),new THREE.MeshStandardMaterial({color:0x3fb0dc,transparent:true,opacity:.75,roughness:.1}));
+pool.position.set(-30,-62.5,4.4);world.add(pool);water.push(pool);
+
+// label
+const lblBox=document.getElementById('labels');
+for(const L of d.labels){const e=document.createElement('div');e.className='lbl';e.textContent=L.t;lblBox.append(e);
+  labelEls.push({e,v:new THREE.Vector3(L.p[0],L.p[2],-L.p[1])});}
+let showL=true;
+const bL=document.getElementById('bLabel');bL.onclick=()=>{showL=!showL;bL.setAttribute('aria-pressed',showL);};
+const setView=(top)=>{if(top){cam.position.set(0,520,0.01);}else{cam.position.set(230,260,300);}ctl.target.set(0,0,0);ctl.update();};
+document.getElementById('bTop').onclick=()=>setView(true);
+document.getElementById('bPersp').onclick=()=>setView(false);
+const bS=document.getElementById('bSpin');bS.onclick=()=>{ctl.autoRotate=!ctl.autoRotate;bS.setAttribute('aria-pressed',ctl.autoRotate)};
+setView(false);
+document.getElementById('load').remove();
+
+const needle=document.getElementById('needle');
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+new MutationObserver(setBg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const tmp=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{
+  ctl.update();renderer.render(scene,cam);
+  const w=stage.clientWidth,h=stage.clientHeight;
+  for(const L of labelEls){tmp.copy(L.v).project(cam);const vis=showL&&tmp.z<1&&Math.abs(tmp.x)<1.05&&Math.abs(tmp.y)<1.05;
+    L.e.classList.toggle('hide',!vis);if(vis)L.e.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) translate(-50%,-100%)`;}
+  // kompas: utara = -Z dunia
+  const az=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z);
+  needle.style.transform=`rotate(${az*180/Math.PI}deg)`;
+});
+}
+</script>
+</body>
+</html>
